@@ -1,0 +1,22 @@
+"""Rebuild acc.db from the sources (or only from saved raw files with --offline), then copy it to api/.
+
+    python scripts/run_pipeline.py            # pull new games, rebuild acc.db
+    python scripts/run_pipeline.py --offline  # no network: use data/raw only
+"""
+import argparse
+import shutil
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT))
+from acc import pipeline  # noqa: E402
+
+ap = argparse.ArgumentParser()
+ap.add_argument('--offline', action='store_true', help='use saved raw files only')
+args = ap.parse_args()
+
+result = pipeline.run(download=not args.offline)
+print(result['log'].to_string(index=False))
+shutil.copy(ROOT / 'acc.db', ROOT / 'api' / 'acc.db')
+print('copied acc.db -> api/acc.db (upload this file to PythonAnywhere, then reload the web app)')

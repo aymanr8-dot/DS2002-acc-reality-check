@@ -1,0 +1,8 @@
+# notebook + pipeline
+pandas>=2.0
+numpy
+requests
+matplotlib
+# API (also listed in api/requirements.txt for PythonAnywhere)
+fastapi>=0.110
+uvicorn>=0.29

@@ -1,0 +1,13 @@
+__pycache__/
+*.pyc
+.ipynb_checkpoints/
+.venv/
+venv/
+.DS_Store
+# Raw ESPN JSON can grow large; the notebook rebuilds it from the sources (handout section 9).
+# Torvik snapshots are KEPT: they cannot be re-downloaded for past dates and Q6 depends on them.
+data/raw/espn/scoreboard/*.json
+data/raw/espn/summary/*.json
+# api/acc.db is a copy uploaded to PythonAnywhere; the source of truth is ./acc.db
+api/acc.db
+tests/fixtures_out/
