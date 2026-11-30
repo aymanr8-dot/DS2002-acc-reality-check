@@ -67,8 +67,15 @@ if r.status_code != 200:
     sys.exit(f'reload failed: {r.status_code} {r.text[:300]}')
 print(f'reloaded https://{domain}')
 
-# Step 6: test it.
-r = requests.get(f'https://{domain}/teams', timeout=60)
-print(f'GET /teams -> {r.status_code}, {len(r.json()) if r.ok else r.text[:200]} teams')
-if not r.ok:
-    sys.exit(1)
+# Step 6: test it. The site takes a few seconds to come back after a reload, so retry for up to a minute.
+import time
+for attempt in range(12):
+    try:
+        r = requests.get(f'https://{domain}/teams', timeout=30)
+        if r.ok:
+            print(f'GET /teams -> {r.status_code}, {len(r.json())} teams')
+            sys.exit(0)
+    except (requests.RequestException, ValueError):
+        pass
+    time.sleep(5)
+sys.exit(f'GET /teams did not answer within a minute after the reload; check /var/log/{domain}.error.log')
