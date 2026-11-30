@@ -89,17 +89,20 @@ def run(db_path: Path | str = config.DB_PATH, start: str = config.SEASON_START, 
             'snapshots': list(snapshots)}
 
 
-def extract_only(start: str = config.SEASON_START, end: str | None = None) -> dict:
+def extract_only(start: str = config.SEASON_START, end: str | None = None, torvik: bool = True) -> dict:
     """Download everything (Torvik live + archive, every scoreboard, every finished game's summary)
     without transforming it. The scheduled workflow runs this first, so the raw files are saved even
     if a later step (such as a new unmatched team name) stops the run."""
-    torvik = extract.save_torvik_snapshot()
-    archive = extract.backfill_torvik_archive()
+    if torvik:
+        live = extract.save_torvik_snapshot()
+        archive = extract.backfill_torvik_archive()
+    else:                                       # GitHub Actions: Torvik refuses cloud servers
+        live, archive = None, []
     scoreboards = extract.pull_scoreboards(start, end)
     games_raw, _ = transform.parse_scoreboards(scoreboards)
     done = games_raw.loc[games_raw['completed'], 'game_id'].drop_duplicates()
     extract.pull_summaries(done)
-    out = {'torvik_live': torvik is not None, 'archive_days': len(archive),
+    out = {'torvik_live': live is not None, 'archive_days': len(archive),
            'scoreboards': len(scoreboards), 'summaries': len(done)}
     print('extract:', out)
     return out

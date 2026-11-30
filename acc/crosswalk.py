@@ -26,11 +26,16 @@ MANUAL_FIXES = {
     'App State': 'Appalachian St.',
     'UT Martin': 'Tennessee Martin',
     'East Texas A&M': 'East Texas A&M',
+    # Found on the first real run (Nov 30): the automatic pass could not match these two.
+    'American University': 'American',                    # Torvik drops "University"
+    'Texas A&M-Corpus Christi': 'Texas A&M Corpus Chris',  # Torvik truncates the name
 }
 
 # ESPN locations a team member has looked up and confirmed are NOT Division I (so no Torvik rating
 # is expected). Fill this from the unmatched list; anything unmatched and not listed here is an error.
-CONFIRMED_NON_D1: set[str] = set()
+CONFIRMED_NON_D1: set[str] = {
+    'Adams State',      # Division II (RMAC); played California on Nov 2. Looked up Nov 30.
+}
 
 
 def normalize(name: str) -> str:

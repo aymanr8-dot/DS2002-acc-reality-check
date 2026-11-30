@@ -1,14 +1,21 @@
-# Every morning: save a Torvik ratings snapshot, pull yesterday's ESPN games and box scores,
-# rebuild acc.db, commit it, and (if the secrets are set) push the new database to PythonAnywhere.
+# Rebuild acc.db from fresh data and (if the secrets are set) push it to PythonAnywhere.
 #
-# Replaces the manual "save a snapshot twice a week" habit. If Torvik refuses GitHub's servers,
-# the job falls back to Torvik's archive; if that also fails, the last step fails and GitHub
-# emails the repo owner, so a missed day is noticed the same morning.
+# Who does what, and why:
+#  - Torvik refuses GitHub's servers (403, tested Nov 30), so ratings snapshots come from the laptop
+#    job, scripts/save_torvik_snapshot.py --backfill --push (installed by install_torvik_schedule_mac.sh).
+#    Its push triggers this workflow.
+#  - ESPN works from here, so this workflow pulls yesterday's games and box scores itself, every
+#    morning, even if the laptop is closed.
+#  - The last step fails when the newest snapshot is more than two days old, and GitHub emails the
+#    repo owner about the failed run.
 name: Refresh data
 
 on:
   schedule:
-    - cron: '17 11 * * *'     # 11:17 UTC = 6:17 am Eastern, after Torvik's overnight update
+    - cron: '17 13 * * *'     # 13:17 UTC = 8:17 am Eastern, after the laptop's 7:05 am snapshot
+  push:
+    branches: [main]
+    paths: ['data/raw/torvik/**']   # a new snapshot from the laptop job
   workflow_dispatch:           # "Run workflow" button on the Actions tab
 
 permissions:
@@ -23,7 +30,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 40
     env:
-      PA_USERNAME: ${{ vars.PA_USERNAME }}
+      PA_USERNAME: ${{ vars.PA_USERNAME || 'aymanr' }}
       PA_API_TOKEN: ${{ secrets.PA_API_TOKEN }}
     steps:
       - uses: actions/checkout@v4
@@ -46,12 +53,8 @@ jobs:
             echo "no raw-data branch yet; first run downloads everything"
           fi
 
-      - name: Save today's Torvik snapshot
-        continue-on-error: true    # the archive backfill in the next step covers a failed download
-        run: python scripts/save_torvik_snapshot.py
-
-      - name: Extract (Torvik archive backfill, ESPN scoreboards and box scores)
-        run: python scripts/run_pipeline.py --extract-only
+      - name: Extract ESPN scoreboards and box scores (Torvik comes from the laptop job)
+        run: python scripts/run_pipeline.py --extract-only --no-torvik
 
       # Back up every raw response to the raw-data branch (one commit, replaced each run), so the
       # data behind our answers can be shown later and teammates can rebuild acc.db offline.
@@ -88,5 +91,5 @@ jobs:
         if: env.PA_API_TOKEN != '' && env.PA_USERNAME != ''
         run: python scripts/deploy_pythonanywhere.py
 
-      - name: Fail loudly if today's snapshot is missing
+      - name: Fail loudly if the ratings snapshots have gone stale
         run: python scripts/check_snapshot.py

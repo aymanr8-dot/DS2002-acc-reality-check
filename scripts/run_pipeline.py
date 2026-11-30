@@ -16,10 +16,11 @@ from acc import pipeline  # noqa: E402
 ap = argparse.ArgumentParser()
 ap.add_argument('--offline', action='store_true', help='use saved raw files only')
 ap.add_argument('--extract-only', action='store_true', help='download raw files and stop')
+ap.add_argument('--no-torvik', action='store_true', help='with --extract-only: skip Torvik (it refuses cloud servers)')
 args = ap.parse_args()
 
 if args.extract_only:
-    pipeline.extract_only()
+    pipeline.extract_only(torvik=not args.no_torvik)
     sys.exit(0)
 
 result = pipeline.run(download=not args.offline)
