@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Runs on PythonAnywhere as the daily scheduled task (Tasks tab), after the morning GitHub Actions build.
+# Run by hand in a PythonAnywhere Bash console to redeploy the newest build (free accounts have no scheduled tasks;
+# the GitHub Actions workflow redeploys automatically once the PA_API_TOKEN secret is set).
 # Pulls the newest acc.db and api/main.py from GitHub, copies them next to the live app, and reloads it.
 #
 #   bash ~/acc-reality-check/scripts/pa_refresh.sh

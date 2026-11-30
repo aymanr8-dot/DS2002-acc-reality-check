@@ -132,6 +132,4 @@ export PA_USERNAME=aymanr PA_API_TOKEN=...      # Account -> API Token on Python
 python scripts/deploy_pythonanywhere.py --code   # uploads main.py, requirements.txt, acc.db; reloads; tests /teams
 ```
 
-**Automatic refresh (set up Nov 30):** a daily PythonAnywhere scheduled task runs `bash ~/acc-reality-check/scripts/pa_refresh.sh` at 13:45 UTC (8:45 am Eastern), after the morning GitHub Actions build. It pulls the newest `acc.db` and `main.py` from this repo, copies them into `~/my_fastapi`, reloads the site, and checks `/teams`. The task log is on PythonAnywhere's Tasks tab.
-
-Alternatively, to redeploy after every pipeline run instead of once a day, add the same token as a repository secret named `PA_API_TOKEN` (GitHub → Settings → Secrets and variables → Actions). The workflow uses the username `aymanr` unless a `PA_USERNAME` variable says otherwise.
+**Automatic refresh.** PythonAnywhere's free accounts no longer allow scheduled tasks, so the GitHub Actions workflow does the redeploy: add the same token as a repository secret named `PA_API_TOKEN` (GitHub → Settings → Secrets and variables → Actions). The workflow uses the username `aymanr` unless a `PA_USERNAME` variable says otherwise.
