@@ -21,8 +21,8 @@ import requests
 ROOT = Path(__file__).resolve().parent.parent
 API_HOST = os.environ.get('PA_HOST', 'https://www.pythonanywhere.com')
 
-user = os.environ.get('PA_USERNAME')
-token = os.environ.get('PA_API_TOKEN')
+user = (os.environ.get('PA_USERNAME') or '').strip()
+token = (os.environ.get('PA_API_TOKEN') or '').strip()   # a pasted secret often carries a trailing newline
 if not user or not token:
     sys.exit('Set PA_USERNAME and PA_API_TOKEN first.')
 app_dir = os.environ.get('PA_APP_DIR', f'/home/{user}/my_fastapi').rstrip('/')
