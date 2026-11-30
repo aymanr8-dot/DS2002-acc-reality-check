@@ -35,7 +35,7 @@ def run(db_path: Path | str = config.DB_PATH, start: str = config.SEASON_START, 
                        "Torvik's archive (archive day D = snapshot dated D+1); rows = snapshots x ~365 teams",
             sum(len(df) for df in snapshots.values()))
     check_archive_matches_live(snap_paths, log)
-    scoreboards = extract.pull_scoreboards(start, end) if download else _cached_scoreboards()
+    scoreboards = extract.pull_scoreboards(start, end) if download else extract.saved_scoreboards()
 
     # ---- Transform: games and teams
     games_raw, espn_teams = transform.parse_scoreboards(scoreboards)
@@ -63,7 +63,7 @@ def run(db_path: Path | str = config.DB_PATH, start: str = config.SEASON_START, 
             (games['home_id'].isin(unrated_ids) | games['away_id'].isin(unrated_ids)).sum())
 
     # ---- Transform: box scores
-    summaries = extract.pull_summaries(games['game_id']) if download else _cached_summaries(games['game_id'])
+    summaries = extract.pull_summaries(games['game_id']) if download else extract.saved_summaries(games['game_id'])
     box = transform.box_team_totals(summaries)
     tg = transform.team_games(games, box, log)
     players = transform.player_games(summaries, log)
@@ -132,23 +132,6 @@ def check_archive_matches_live(snap_paths: dict, log: transform.DecisionLog) -> 
     if checked:
         log.add('ratings', f'Checked archive day D against our live download on D+1 for {checked} dates; '
                            f'{mismatched} differed', mismatched)
-
-
-def _cached_scoreboards() -> dict[str, dict]:
-    import json
-    return {p.stem.split('_')[1]: json.loads(p.read_text())
-            for p in sorted(config.RAW_SCOREBOARD.glob('scoreboard_*.json'))}
-
-
-def _cached_summaries(game_ids) -> dict[str, dict]:
-    import json
-    out = {}
-    for g in game_ids:
-        p = config.RAW_SUMMARY / f'summary_{g}.json'
-        if not p.exists():
-            raise FileNotFoundError(f'{p} is missing; run with download=True')
-        out[str(g)] = json.loads(p.read_text())
-    return out
 
 
 def _quiet(fn, *args):

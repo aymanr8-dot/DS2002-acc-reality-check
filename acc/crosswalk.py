@@ -47,11 +47,14 @@ def normalize(name: str) -> str:
     return re.sub(r'\s+', ' ', s).strip()
 
 
-def build_crosswalk(espn_teams: pd.DataFrame, torvik_names) -> pd.DataFrame:
+def build_crosswalk(espn_teams: pd.DataFrame, torvik_names, use_fixes: bool = True) -> pd.DataFrame:
     """One row per ESPN team: espn_id, espn_name, torvik_name (or None), method.
 
-    espn_teams needs columns espn_id and espn_name (ESPN's `location`).
+    espn_teams needs columns espn_id and espn_name (ESPN's `location`). With use_fixes=False only the
+    automatic pass runs, which shows the names that needed a hand fix.
     """
+    fixes = MANUAL_FIXES if use_fixes else {}
+    non_d1 = CONFIRMED_NON_D1 if use_fixes else set()
     torvik_names = sorted(set(torvik_names))
     exact = set(torvik_names)
     by_norm: dict[str, list[str]] = {}
@@ -61,13 +64,13 @@ def build_crosswalk(espn_teams: pd.DataFrame, torvik_names) -> pd.DataFrame:
     rows = []
     for r in espn_teams[['espn_id', 'espn_name']].drop_duplicates('espn_id').itertuples(index=False):
         name, match, method = r.espn_name, None, 'unmatched'
-        if name in MANUAL_FIXES and MANUAL_FIXES[name] in exact:
-            match, method = MANUAL_FIXES[name], 'manual'
+        if name in fixes and fixes[name] in exact:
+            match, method = fixes[name], 'manual'
         elif name in exact:
             match, method = name, 'exact'
         elif len(by_norm.get(normalize(name), [])) == 1:
             match, method = by_norm[normalize(name)][0], 'normalized'
-        elif name in CONFIRMED_NON_D1:
+        elif name in non_d1:
             method = 'non_d1'
         rows.append({'espn_id': int(r.espn_id), 'espn_name': name, 'torvik_name': match, 'method': method})
     return pd.DataFrame(rows)

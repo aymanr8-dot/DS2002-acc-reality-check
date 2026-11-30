@@ -103,6 +103,23 @@ def pull_summaries(game_ids) -> dict[str, dict]:
     return {str(g): get_summary(str(g)) for g in game_ids}
 
 
+def saved_scoreboards() -> dict[str, dict]:
+    """Every scoreboard already on disk, keyed by its YYYYMMDD date (no network)."""
+    return {p.stem.split('_')[1]: json.loads(p.read_text())
+            for p in sorted(config.RAW_SCOREBOARD.glob('scoreboard_*.json'))}
+
+
+def saved_summaries(game_ids) -> dict[str, dict]:
+    """The saved summary for each game id (no network); fails if one is missing."""
+    out = {}
+    for g in game_ids:
+        p = config.RAW_SUMMARY / f'summary_{g}.json'
+        if not p.exists():
+            raise FileNotFoundError(f'{p} is missing; run with downloads on')
+        out[str(g)] = json.loads(p.read_text())
+    return out
+
+
 # ---------------------------------------------------------------- Torvik
 
 # Live snapshots: data/raw/torvik/torvik_YYYY-MM-DD.csv, where the date is the Eastern day we downloaded it.

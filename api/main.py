@@ -46,19 +46,37 @@ def query(sql: str, params: tuple = ()) -> list[dict]:
         con.close()
 
 
+# Our team-defined labels. Barthag 0.5 is an average Division I team, so an average opponent Barthag
+# under SOFT_SCHEDULE means a schedule easier than average; adj_em is Torvik's adjoe - adjde.
+SOFT_SCHEDULE = 0.45      # average opponent Barthag below this = soft schedule so far
+TOUGH_SCHEDULE = 0.50     # at or above this = schedule at least as hard as an average D-I team
+GOOD_RECORD = 0.75        # winning percentage
+
+
 def label_for(row: dict) -> str:
-    """Our team-defined one-line verdict. Thresholds: Barthag 0.5 = average D-I team;
-    adj_em 10 = clearly above average. Tune these once the real numbers are in."""
+    """One-line verdict on whether the record is earned. Checked in this order:
+    Unbeaten, soft schedule  - no losses, average opponent Barthag < 0.45
+    Unbeaten and tested      - no losses, average opponent Barthag >= 0.45
+    Record flatters them     - wins >= 75% of games but efficiency margin under +10
+    Built on a soft schedule - wins >= 75% against an average opponent Barthag < 0.45
+    Earned it                - wins >= 75% against opponents at least D-I average, margin +15 or better
+    Better than their record - lost 2+ games or wins < 80%, but margin +15 or better
+    About as good as their record - everything else
+    """
     w, l = row['wins'] or 0, row['losses'] or 0
     pct = w / (w + l) if w + l else 0
     opp, em = row['avg_opp_barthag'], row['adj_em']
-    if l == 0 and opp is not None and opp < 0.5:
-        return 'Unbeaten, soft schedule'
+    if opp is None or em is None:
+        return 'Not enough data'
     if l == 0:
-        return 'Unbeaten and tested'
-    if em is not None and pct >= 0.75 and em < 5:
+        return 'Unbeaten, soft schedule' if opp < SOFT_SCHEDULE else 'Unbeaten and tested'
+    if pct >= GOOD_RECORD and em < 10:
         return 'Record flatters them'
-    if em is not None and pct < 0.6 and em >= 10:
+    if pct >= GOOD_RECORD and opp < SOFT_SCHEDULE:
+        return 'Built on a soft schedule'
+    if pct >= GOOD_RECORD and opp >= TOUGH_SCHEDULE and em >= 15:
+        return 'Earned it'
+    if (l >= 2 or pct < 0.8) and em >= 15:
         return 'Better than their record'
     return 'About as good as their record'
 
