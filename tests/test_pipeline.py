@@ -21,6 +21,7 @@ def main():
 
     # point the pipeline at the temporary folder
     config.RAW_TORVIK = tmp / 'data/raw/torvik'
+    config.RAW_TORVIK_ARCHIVE = tmp / 'data/raw/torvik/archive'
     config.RAW_SCOREBOARD = tmp / 'data/raw/espn/scoreboard'
     config.RAW_SUMMARY = tmp / 'data/raw/espn/summary'
     db = tmp / 'acc.db'

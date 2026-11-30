@@ -21,6 +21,9 @@ CREATE TABLE IF NOT EXISTS team_crosswalk (
 
 CREATE TABLE IF NOT EXISTS ratings (
     snapshot_date TEXT    NOT NULL,         -- Eastern date the CSV was downloaded, YYYY-MM-DD
+    source        TEXT    NOT NULL DEFAULT 'live' CHECK (source IN ('live', 'archive')),
+                                            -- live = our own download that morning; archive = Torvik's
+                                            -- end-of-day archive for the day before
     team          TEXT    NOT NULL,         -- Torvik spelling
     conf          TEXT,
     record        TEXT,

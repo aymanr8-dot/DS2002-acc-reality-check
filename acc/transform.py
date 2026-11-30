@@ -234,13 +234,15 @@ def parse_record(record) -> tuple[float, float]:
         return np.nan, np.nan
 
 
-def ratings_from_snapshots(snapshots: dict[str, pd.DataFrame]) -> pd.DataFrame:
+def ratings_from_snapshots(snapshots: dict[str, pd.DataFrame], sources: dict[str, str] | None = None) -> pd.DataFrame:
     """Stack every saved snapshot into one table with its date. Keeps all Division I teams."""
     frames = []
+    sources = sources or {}
     for date, df in snapshots.items():
         wl = df['record'].map(parse_record)
         frames.append(pd.DataFrame({
             'snapshot_date': date,
+            'source': sources.get(date, 'live'),
             'team': df['team'],
             'conf': df['conf'],
             'record': df['record'],

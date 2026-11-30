@@ -2,6 +2,7 @@
 
     python scripts/run_pipeline.py            # pull new games, rebuild acc.db
     python scripts/run_pipeline.py --offline  # no network: use data/raw only
+    python scripts/run_pipeline.py --extract-only   # download and save raw files, build nothing
 """
 import argparse
 import shutil
@@ -14,7 +15,12 @@ from acc import pipeline  # noqa: E402
 
 ap = argparse.ArgumentParser()
 ap.add_argument('--offline', action='store_true', help='use saved raw files only')
+ap.add_argument('--extract-only', action='store_true', help='download raw files and stop')
 args = ap.parse_args()
+
+if args.extract_only:
+    pipeline.extract_only()
+    sys.exit(0)
 
 result = pipeline.run(download=not args.offline)
 print(result['log'].to_string(index=False))

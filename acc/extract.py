@@ -7,9 +7,11 @@ re-fetched until every game on that date is final) and today's Torvik snapshot (
 from __future__ import annotations
 
 import datetime as dt
+import gzip
 import io
 import json
 import re
+import time
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
@@ -21,10 +23,26 @@ from . import config
 
 # ---------------------------------------------------------------- helpers
 
-def _get(url: str, params: dict | None = None) -> requests.Response:
-    resp = requests.get(url, params=params, timeout=config.REQUEST_TIMEOUT)
-    resp.raise_for_status()
-    return resp
+HEADERS = {'User-Agent': 'DS2002-capstone/1.0 (UVA student project; ACC Reality Check)'}
+
+
+def _get(url: str, params: dict | None = None, retries: int = 3) -> requests.Response:
+    """GET with a timeout, a short pause after each call (polite to ESPN), and retries on 5xx/timeouts.
+    A 4xx answer (such as Torvik's 403) is raised immediately."""
+    for attempt in range(retries):
+        try:
+            resp = requests.get(url, params=params, timeout=config.REQUEST_TIMEOUT, headers=HEADERS)
+        except (requests.ConnectionError, requests.Timeout):
+            if attempt == retries - 1:
+                raise
+            time.sleep(2 * (attempt + 1))
+            continue
+        if resp.status_code >= 500 and attempt < retries - 1:
+            time.sleep(2 * (attempt + 1))
+            continue
+        resp.raise_for_status()
+        time.sleep(config.REQUEST_PAUSE)
+        return resp
 
 
 def today_eastern() -> dt.date:
@@ -58,8 +76,12 @@ def get_scoreboard(date: str, refresh: bool = False) -> dict:
 
 
 def pull_scoreboards(start: str = config.SEASON_START, end: str | None = None) -> dict[str, dict]:
-    """Every scoreboard from start through end (default: today, Eastern), one date per request."""
-    end = end or today_eastern().isoformat()
+    """Every scoreboard from start through end, one date per request.
+
+    The default end is yesterday (Eastern): a scoreboard saved while games are still being played
+    would hold unfinished games, so the pipeline runs in the morning and stops at the day before.
+    """
+    end = end or (today_eastern() - dt.timedelta(days=1)).isoformat()
     dates = pd.date_range(start, end).strftime('%Y%m%d')
     return {d: get_scoreboard(d) for d in dates}
 
@@ -83,7 +105,22 @@ def pull_summaries(game_ids) -> dict[str, dict]:
 
 # ---------------------------------------------------------------- Torvik
 
+# Live snapshots: data/raw/torvik/torvik_YYYY-MM-DD.csv, where the date is the Eastern day we downloaded it.
 SNAPSHOT_RE = re.compile(r'torvik_(\d{4}-\d{2}-\d{2})\.csv$')
+# Archive files: Torvik's "time machine" keeps the ratings as they stood at the end of each day.
+ARCHIVE_RE = re.compile(r'(\d{8})_team_results\.json\.gz$')
+
+# The archive stores each team as a list with the same 45 values, in the same order, as the CSV.
+# pandas renames the second "rank" header to "rank.1", so we use those names here too.
+TORVIK_COLUMNS = [
+    'rank', 'team', 'conf', 'record', 'adjoe', 'oe Rank', 'adjde', 'de Rank', 'barthag', 'rank.1',
+    'proj. W', 'Proj. L', 'Pro Con W', 'Pro Con L', 'Con Rec.', 'sos', 'ncsos', 'consos', 'Proj. SOS',
+    'Proj. Noncon SOS', 'Proj. Con SOS', 'elite SOS', 'elite noncon SOS', 'Opp OE', 'Opp DE',
+    'Opp Proj. OE', 'Opp Proj DE', 'Con Adj OE', 'Con Adj DE', 'Qual O', 'Qual D', 'Qual Barthag',
+    'Qual Games', 'FUN', 'ConPF', 'ConPA', 'ConPoss', 'ConOE', 'ConDE', 'ConSOSRemain', 'Conf Win%',
+    'WAB', 'WAB Rk', 'Fun Rk', 'adjt',
+]
+REQUIRED_TORVIK = ['team', 'conf', 'record', 'adjoe', 'adjde', 'barthag', 'rank.1', 'adjt', 'sos']
 
 
 def looks_like_torvik(text: str) -> bool:
@@ -94,8 +131,7 @@ def save_torvik_snapshot(date: dt.date | None = None) -> Path | None:
     """Download today's ratings and save them as data/raw/torvik/torvik_YYYY-MM-DD.csv.
 
     Torvik answers 403 Forbidden to some cloud servers (Colab included). When that happens this
-    returns None and prints what to do: download the CSV in a browser and save it with the same
-    file-name pattern. Run scripts/save_torvik_snapshot.py from a laptop at least twice a week.
+    returns None and prints what to do. The GitHub Actions workflow runs this every morning.
     """
     config.RAW_TORVIK.mkdir(parents=True, exist_ok=True)
     date = date or today_eastern()
@@ -108,30 +144,80 @@ def save_torvik_snapshot(date: dt.date | None = None) -> Path | None:
         print(f'Torvik download failed ({e}). Open {config.TORVIK_URL} in a browser and save it as {path}')
         return None
     if not looks_like_torvik(text):
-        print('Torvik returned something other than the ratings CSV; not saved.')
+        print('Torvik returned something other than the ratings CSV (maybe a bot check page); not saved.')
         return None
     path.write_text(text, encoding='utf-8')
     return path
 
 
-def list_torvik_snapshots() -> dict[str, Path]:
-    """{'YYYY-MM-DD': path} for every saved snapshot, oldest first."""
-    found = {}
+def archive_path(day: dt.date) -> Path:
+    return config.RAW_TORVIK_ARCHIVE / f'{day:%Y%m%d}_team_results.json.gz'
+
+
+def save_torvik_archive_day(day: dt.date) -> Path | None:
+    """Save Torvik's archived ratings for the end of `day` (raw .json.gz, exactly as served)."""
+    config.RAW_TORVIK_ARCHIVE.mkdir(parents=True, exist_ok=True)
+    path = archive_path(day)
+    if path.exists():
+        return path
+    try:
+        resp = _get(config.TORVIK_ARCHIVE_URL.format(yyyymmdd=f'{day:%Y%m%d}'))
+    except requests.RequestException as e:
+        print(f'Torvik archive for {day} not available ({e})')
+        return None
+    raw = resp.content
+    try:                                        # validate before saving: gzip of a JSON list of 45-value rows
+        rows = json.loads(gzip.decompress(raw) if raw[:2] == b'\x1f\x8b' else raw)
+        assert isinstance(rows, list) and len(rows) > 300 and len(rows[0]) == len(TORVIK_COLUMNS)
+    except Exception as e:                      # noqa: BLE001
+        print(f'Torvik archive for {day} did not look like ratings ({e}); not saved.')
+        return None
+    path.write_bytes(raw)
+    return path
+
+
+def backfill_torvik_archive(start: str = config.SNAPSHOT_BACKFILL_START, end: dt.date | None = None) -> list[Path]:
+    """Fill every day from `start` through `end` (default: yesterday) from Torvik's archive.
+
+    Archive day D holds the ratings after D's games, which is what a download on the morning of D+1
+    returns, so it stands in for a snapshot dated D+1. Days already saved are read from disk.
+    """
+    end = end or (today_eastern() - dt.timedelta(days=1))
+    days = pd.date_range(start, end).date
+    return [p for p in (save_torvik_archive_day(d) for d in days) if p]
+
+
+def list_torvik_snapshots() -> dict[str, tuple[Path, str]]:
+    """{'YYYY-MM-DD': (path, source)} for every snapshot date, oldest first.
+
+    source is 'live' for a CSV we downloaded that morning and 'archive' for a day rebuilt from
+    Torvik's archive. When both exist for a date, the live download wins.
+    """
+    found: dict[str, tuple[Path, str]] = {}
+    for p in sorted(config.RAW_TORVIK_ARCHIVE.glob('*_team_results.json.gz')):
+        m = ARCHIVE_RE.search(p.name)
+        if m:
+            snap = dt.datetime.strptime(m.group(1), '%Y%m%d').date() + dt.timedelta(days=1)
+            found[snap.isoformat()] = (p, 'archive')
     for p in sorted(config.RAW_TORVIK.glob('torvik_*.csv')):
         m = SNAPSHOT_RE.search(p.name)
         if m:
-            found[m.group(1)] = p
-    return found
+            found[m.group(1)] = (p, 'live')
+    return dict(sorted(found.items()))
 
 
 def read_torvik_snapshot(path: Path) -> pd.DataFrame:
-    """Read one saved snapshot. pandas renames the second 'rank' header to 'rank.1'."""
-    text = Path(path).read_text(encoding='utf-8')
-    if not looks_like_torvik(text):
-        raise ValueError(f'{path} does not look like the Torvik ratings CSV')
-    df = pd.read_csv(io.StringIO(text))
-    required = ['team', 'conf', 'record', 'adjoe', 'adjde', 'barthag', 'rank.1', 'adjt', 'sos']
-    missing = [c for c in required if c not in df.columns]
+    """Read one saved snapshot (live CSV or archive .json.gz) into the CSV's column layout."""
+    path = Path(path)
+    if path.name.endswith('.json.gz'):
+        rows = json.loads(gzip.decompress(path.read_bytes()))
+        df = pd.DataFrame(rows, columns=TORVIK_COLUMNS)
+    else:
+        text = path.read_text(encoding='utf-8')
+        if not looks_like_torvik(text):
+            raise ValueError(f'{path} does not look like the Torvik ratings CSV')
+        df = pd.read_csv(io.StringIO(text))
+    missing = [c for c in REQUIRED_TORVIK if c not in df.columns]
     if missing:
         raise KeyError(f'{path.name} is missing expected Torvik columns: {missing}')
     return df
