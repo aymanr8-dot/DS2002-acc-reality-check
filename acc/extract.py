@@ -167,6 +167,11 @@ def save_torvik_snapshot(date: dt.date | None = None) -> Path | None:
     return path
 
 
+def _ungzip(raw: bytes) -> bytes:
+    """Archive files may be gzipped or (if saved by an older version of this code) plain JSON."""
+    return gzip.decompress(raw) if raw[:2] == b'\x1f\x8b' else raw
+
+
 def archive_path(day: dt.date) -> Path:
     return config.RAW_TORVIK_ARCHIVE / f'{day:%Y%m%d}_team_results.json.gz'
 
@@ -182,14 +187,14 @@ def save_torvik_archive_day(day: dt.date) -> Path | None:
     except requests.RequestException as e:
         print(f'Torvik archive for {day} not available ({e})')
         return None
-    raw = resp.content
-    try:                                        # validate before saving: gzip of a JSON list of 45-value rows
-        rows = json.loads(gzip.decompress(raw) if raw[:2] == b'\x1f\x8b' else raw)
+    raw = resp.content        # requests undoes the server's Content-Encoding: gzip, so this is usually plain JSON
+    try:                      # validate before saving: a JSON list of 45-value rows
+        rows = json.loads(_ungzip(raw))
         assert isinstance(rows, list) and len(rows) > 300 and len(rows[0]) == len(TORVIK_COLUMNS)
     except Exception as e:                      # noqa: BLE001
         print(f'Torvik archive for {day} did not look like ratings ({e}); not saved.')
         return None
-    path.write_bytes(raw)
+    path.write_bytes(raw if raw[:2] == b'\x1f\x8b' else gzip.compress(raw))   # store gzipped, as the name says
     return path
 
 
@@ -227,7 +232,7 @@ def read_torvik_snapshot(path: Path) -> pd.DataFrame:
     """Read one saved snapshot (live CSV or archive .json.gz) into the CSV's column layout."""
     path = Path(path)
     if path.name.endswith('.json.gz'):
-        rows = json.loads(gzip.decompress(path.read_bytes()))
+        rows = json.loads(_ungzip(path.read_bytes()))
         df = pd.DataFrame(rows, columns=TORVIK_COLUMNS)
     else:
         text = path.read_text(encoding='utf-8')
