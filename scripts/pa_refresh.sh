@@ -18,5 +18,12 @@ if (( size < 100000 )); then                         # never replace a working d
 fi
 cp "$REPO/api/main.py" "$REPO/acc.db" "$APP/"
 "$PA" website reload --domain "$DOMAIN" >/dev/null
-games=$(curl -s "https://$DOMAIN/teams" | python3 -c "import json,sys; print(sum(t['games'] for t in json.load(sys.stdin)))")
-echo "$(date -u +%FT%TZ) deployed $(git -C "$REPO" log -1 --format='%h %s'); /teams covers $games ACC team-games"
+# The site takes a few seconds to come back after a reload; retry the check for up to a minute.
+for i in $(seq 1 12); do
+  if games=$(curl -s "https://$DOMAIN/teams" | python3 -c "import json,sys; print(sum(t['games'] for t in json.load(sys.stdin)))" 2>/dev/null); then
+    echo "$(date -u +%FT%TZ) deployed $(git -C "$REPO" log -1 --format='%h %s'); /teams covers $games ACC team-games"
+    exit 0
+  fi
+  sleep 5
+done
+echo "$(date -u +%FT%TZ) deployed, but /teams did not answer with JSON within a minute; check the error log"; exit 1
