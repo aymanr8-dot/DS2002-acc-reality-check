@@ -25,6 +25,12 @@ user = (os.environ.get('PA_USERNAME') or '').strip()
 token = (os.environ.get('PA_API_TOKEN') or '').strip()   # a pasted secret often carries a trailing newline
 if not user or not token:
     sys.exit('Set PA_USERNAME and PA_API_TOKEN first.')
+if not all(c.isalnum() for c in token):
+    # Describe the problem without printing the secret itself.
+    kinds = sorted({'space' if c == ' ' else 'line break' if c in '\r\n' else 'tab' if c == '\t' else 'other symbol'
+                    for c in token if not c.isalnum()})
+    sys.exit(f'PA_API_TOKEN does not look like a PythonAnywhere token: {len(token)} characters, containing {kinds}. '
+             'A token is about 40 letters and digits. Re-copy it from Account -> API Token and paste only the token.')
 app_dir = os.environ.get('PA_APP_DIR', f'/home/{user}/my_fastapi').rstrip('/')
 domain = os.environ.get('PA_DOMAIN', f'{user}.pythonanywhere.com')
 auth = {'Authorization': f'Token {token}'}
