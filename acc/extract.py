@@ -158,7 +158,11 @@ def save_torvik_snapshot(date: dt.date | None = None) -> Path | None:
     try:
         text = _get(config.TORVIK_URL).text
     except requests.RequestException as e:
-        print(f'Torvik download failed ({e}). Open {config.TORVIK_URL} in a browser and save it as {path}')
+        if getattr(getattr(e, 'response', None), 'status_code', None) == 403:
+            print("Torvik refuses downloads from this machine (403, as it does for Colab and GitHub); "
+                  "today's snapshot comes from the laptop job.")
+        else:
+            print(f'Torvik download failed ({e}). Open {config.TORVIK_URL} in a browser and save it as {path}')
         return None
     if not looks_like_torvik(text):
         print('Torvik returned something other than the ratings CSV (maybe a bot check page); not saved.')
@@ -185,7 +189,9 @@ def save_torvik_archive_day(day: dt.date) -> Path | None:
     try:
         resp = _get(config.TORVIK_ARCHIVE_URL.format(yyyymmdd=f'{day:%Y%m%d}'))
     except requests.RequestException as e:
-        print(f'Torvik archive for {day} not available ({e})')
+        if getattr(getattr(e, 'response', None), 'status_code', None) == 403:
+            raise PermissionError('Torvik refuses downloads from this machine (403)') from e
+        print(f'Torvik archive for {day} not available yet ({e})')
         return None
     raw = resp.content        # requests undoes the server's Content-Encoding: gzip, so this is usually plain JSON
     try:                      # validate before saving: a JSON list of 45-value rows
@@ -205,8 +211,17 @@ def backfill_torvik_archive(start: str = config.SNAPSHOT_BACKFILL_START, end: dt
     returns, so it stands in for a snapshot dated D+1. Days already saved are read from disk.
     """
     end = end or (today_eastern() - dt.timedelta(days=1))
-    days = pd.date_range(start, end).date
-    return [p for p in (save_torvik_archive_day(d) for d in days) if p]
+    saved = []
+    for d in pd.date_range(start, end).date:
+        try:
+            p = save_torvik_archive_day(d)
+        except PermissionError:
+            print("Torvik refuses downloads from this machine (403, as it does for Colab and GitHub). "
+                  "Using the snapshots the laptop job committed to the repo.")
+            break
+        if p:
+            saved.append(p)
+    return saved
 
 
 def list_torvik_snapshots() -> dict[str, tuple[Path, str]]:
