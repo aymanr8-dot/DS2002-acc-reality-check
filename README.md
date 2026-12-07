@@ -27,9 +27,9 @@ We combine Bart Torvik's daily team ratings with ESPN game results and box score
 
 | Source | URL | Pulled |
 |---|---|---|
-| Bart Torvik team ratings (CSV) | https://barttorvik.com/2027_team_results.csv | Twice a day by the laptop job, one file per day in [`data/raw/torvik/`](data/raw/torvik/). The file name is the snapshot date. _TODO: final date range._ |
+| Bart Torvik team ratings (CSV) | https://barttorvik.com/2027_team_results.csv | Twice a day by the laptop job, one file per day in [`data/raw/torvik/`](data/raw/torvik/). The file name is the snapshot date. Snapshots so far: 2026-11-18 to 2026-12-07 (20 dates; Nov 18–29 rebuilt from the archive, live from Nov 30). _Update the end date after the final run._ |
 | Torvik daily archive (missed days) | `https://barttorvik.com/timemachine/team_results/YYYYMMDD_team_results.json.gz` | Every day from 2026-11-17 on, in [`data/raw/torvik/archive/`](data/raw/torvik/archive/). Used only for snapshot dates without a live download (`ratings.source = 'archive'`). |
-| ESPN scoreboard (JSON) | `https://site.api.espn.com/apis/site/v2/sports/basketball/mens-college-basketball/scoreboard?groups=2&dates=YYYYMMDD&limit=200` | Every date from 2026-11-01 through the day before each run. First full pull: 2026-11-30. _TODO: last pull date._ |
+| ESPN scoreboard (JSON) | `https://site.api.espn.com/apis/site/v2/sports/basketball/mens-college-basketball/scoreboard?groups=2&dates=YYYYMMDD&limit=200` | Every date from 2026-11-01 through the day before each run. First full pull: 2026-11-30. Latest pull: 2026-12-07 (games through 2026-12-06, 179 games). _Update after the final run._ |
 | ESPN summary / box score (JSON) | `https://site.api.espn.com/apis/site/v2/sports/basketball/mens-college-basketball/summary?event=GAME_ID` | Every finished game in the scoreboards |
 
 Raw ESPN JSON is not committed to `main` (about 70 MB). Every run backs it up to the [`raw-data`](../../tree/raw-data) branch as `raw.tar.gz`, and the notebook restores it from there. Torvik snapshots **are** committed, because past days cannot be downloaded again.
