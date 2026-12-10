@@ -8,8 +8,8 @@ We combine Bart Torvik's daily team ratings with ESPN game results and box score
 
 | Member | Owns |
 |---|---|
-| Ayman Haque | Ratings CSV and name crosswalk; SQLite schema and queries; Chart 4 (drawn from the API) |
-| Esther Man | ESPN pulls and box scores; API and PythonAnywhere deploy |
+| Ayman Haque | Ratings CSV and name crosswalk; SQLite schema and queries; API and PythonAnywhere deploy  |
+| Esther Man | ESPN pulls and box scores; Chart 4 (drawn from the API) API and PythonAnywhere deploy |
 
 ## Deliverables
 
