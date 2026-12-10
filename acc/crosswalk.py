@@ -29,6 +29,7 @@ MANUAL_FIXES = {
     # Found on the first real run (Nov 30): the automatic pass could not match these two.
     'American University': 'American',                    # Torvik drops "University"
     'Texas A&M-Corpus Christi': 'Texas A&M Corpus Chris',  # Torvik truncates the name
+    'Long Island University': 'LIU',                       # Found Dec 9: ESPN spells out LIU's name
 }
 
 # ESPN locations a team member has looked up and confirmed are NOT Division I (so no Torvik rating
