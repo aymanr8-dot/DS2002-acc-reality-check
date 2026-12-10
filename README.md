@@ -18,8 +18,8 @@ We combine Bart Torvik's daily team ratings with ESPN game results and box score
 | Final notebook | [`acc_reality_check.ipynb`](acc_reality_check.ipynb), built from the course's starter template |
 | Database | [`acc.db`](acc.db) (rebuilt and committed by GitHub Actions after every new snapshot) |
 | Live API | https://aymanr.pythonanywhere.com ([/docs](https://aymanr.pythonanywhere.com/docs)) |
-| Presentation video (≤ 8 min) | _TODO: link (test it in a private window)_ |
-| Slides | _TODO: link, if used_ |
+| Presentation video (≤ 8 min) | https://drive.google.com/file/d/1oCCVMT_-vEM-pajYRng8vP18kc0218A5/view?usp=sharing|
+| Slides | uploaded as pdf on repo|
 | Reflection | End of the final notebook, section 7 |
 | Decision log | [`decision_log.md`](decision_log.md) and section 5 of the notebook |
 
